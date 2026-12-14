@@ -9,7 +9,7 @@
 
                    ~ pong for the new millennium ~
                     ~ SNAKE GAME IN 3 DIMENSIONS ~
-](LogoNoGridlines.png)
+](https://github.com/d3aux/3d-snake/blob/main/LogoNoGridlines.png)
 
 The classic game of Snake is better than even Tetris for zoning out to, but ever wanted it to be even harder?
 
