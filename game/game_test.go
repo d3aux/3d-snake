@@ -189,6 +189,15 @@ func TestDoublePress(t *testing.T) {
 		t.Fatalf("second of two: %v", b)
 	}
 
+	// Settle applies a pending press at once and leaves nothing behind.
+	d.Press(Down, ms(4000))
+	if a, ok := d.Settle(); !ok || a != (Action{TurnAction, Down}) {
+		t.Fatalf("settle: %v %v", a, ok)
+	}
+	if _, ok := d.Settle(); ok {
+		t.Fatal("settle twice should yield nothing")
+	}
+
 	// Same key, but too slow: two turns, no rotate.
 	d.Press(Right, ms(5000))
 	a = d.Press(Right, ms(5400))

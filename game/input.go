@@ -59,5 +59,15 @@ func (d *DoublePress) Flush(now time.Time) (Action, bool) {
 	return Action{}, false
 }
 
+// Settle releases a pending press as a turn immediately, without waiting
+// for the window. Used when the player commits to a move (tutorial step).
+func (d *DoublePress) Settle() (Action, bool) {
+	if d.pending {
+		d.pending = false
+		return Action{TurnAction, d.key}, true
+	}
+	return Action{}, false
+}
+
 // Reset drops any pending press.
 func (d *DoublePress) Reset() { d.pending = false }
