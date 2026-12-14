@@ -160,7 +160,11 @@ func main() {
 				g.Apply(a)
 			}
 		case <-stepC:
-			if !paused {
+			// Checked before stepping, so the tick that ends the game
+			// still repaints to show the game-over screen.
+			if paused || g.Over {
+				changed = false
+			} else {
 				g.Step()
 			}
 		}
