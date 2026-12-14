@@ -14,13 +14,51 @@ import (
 	"snake3d/render"
 )
 
+const usageHeader = `snake3d: Snake inside a cube, played in the terminal.
+
+The snake and the food each have an (x, y, z) position. You eat only when
+the head reaches the food's exact cell. The screen shows two axes at a
+time, so rotate the world to see the third.
+
+Usage: snake3d [--flat | --isometric] [--tutorial] [options]
+
+Gameplays:
+  Views (pick one):
+    --flat        Looks straight down one axis. Depth is hidden entirely;
+                  when things overlap on screen, the nearer one is drawn.
+                  This is the default.
+    --isometric   Draws the cube as a wireframe at an angle so all three
+                  axes are partly visible. Easier to read, but positions
+                  can still be ambiguous.
+  Pace (combine with either view):
+    (default)     Real time: the snake moves one cell every --speed ms.
+    --tutorial    Step mode: the snake moves only when you press space,
+                  so you can take your time working out where things are.
+
+Controls:
+  arrow, single tap   turn the snake toward that on-screen direction
+  arrow, double tap   rotate the world 90° (←/→ about the vertical screen
+                      axis, ↑/↓ about the horizontal one)
+  space               move one step (--tutorial only)
+  p                   pause (real-time only)
+  r                   restart after game over
+  q / Esc             quit
+
+Options:
+`
+
 func main() {
 	flat := flag.Bool("flat", false, "flat orthographic view, no depth cue (default)")
-	iso := flag.Bool("isometric", false, "oblique pseudo-3D view of the cube")
+	iso := flag.Bool("isometric", false, "oblique wireframe view of the cube")
+	tutorial := flag.Bool("tutorial", false, "step mode: the snake moves only when you press space")
 	size := flag.Int("size", 8, "cube edge length (4-16)")
-	speed := flag.Int("speed", 300, "milliseconds per snake step")
+	speed := flag.Int("speed", 300, "milliseconds per snake step (ignored with --tutorial)")
 	seed := flag.Uint64("seed", 0, "random seed for food placement (0 = random)")
-	window := flag.Int("double", 250, "double-press window in milliseconds")
+	window := flag.Int("double", 250, "double-tap window in milliseconds")
+	flag.Usage = func() {
+		fmt.Fprint(flag.CommandLine.Output(), usageHeader)
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 
 	if *flat && *iso {
@@ -66,14 +104,22 @@ func main() {
 		}
 	}()
 
-	step := time.NewTicker(time.Duration(*speed) * time.Millisecond)
-	defer step.Stop()
+	// In tutorial mode there is no step ticker: a nil channel never fires.
+	var stepC <-chan time.Time
+	if !*tutorial {
+		step := time.NewTicker(time.Duration(*speed) * time.Millisecond)
+		defer step.Stop()
+		stepC = step.C
+	} else {
+		mode += ", tutorial"
+	}
 	poll := time.NewTicker(20 * time.Millisecond)
 	defer poll.Stop()
 
-	paint := func() { show(scr, g, mode, paused, draw(g)) }
+	paint := func() { show(scr, g, mode, *tutorial, paused, draw(g)) }
 	paint()
 	for {
+		changed := true
 		select {
 		case ev := <-events:
 			switch ev := ev.(type) {
@@ -91,7 +137,14 @@ func main() {
 				switch {
 				case ev.Key() == tcell.KeyEscape, ev.Key() == tcell.KeyCtrlC, ev.Rune() == 'q':
 					return
-				case ev.Rune() == 'p' && !g.Over:
+				case ev.Rune() == ' ' && *tutorial && !g.Over:
+					// Commit any pending single tap before moving, so a
+					// turn followed quickly by space isn't applied late.
+					if a, ok := dp.Settle(); ok {
+						g.Apply(a)
+					}
+					g.Step()
+				case ev.Rune() == 'p' && !g.Over && !*tutorial:
 					paused = !paused
 				case ev.Rune() == 'r' && g.Over:
 					g = game.New(*size, rng)
@@ -99,15 +152,21 @@ func main() {
 				}
 			}
 		case now := <-poll.C:
-			if a, ok := dp.Flush(now); ok && !g.Over && !paused {
+			// The poll only matters when it releases a pending turn; don't
+			// repaint 50 times a second for nothing.
+			a, ok := dp.Flush(now)
+			changed = ok
+			if ok && !g.Over && !paused {
 				g.Apply(a)
 			}
-		case <-step.C:
+		case <-stepC:
 			if !paused {
 				g.Step()
 			}
 		}
-		paint()
+		if changed {
+			paint()
+		}
 	}
 }
 
@@ -125,7 +184,7 @@ func arrow(k tcell.Key) (game.Dir, bool) {
 	return 0, false
 }
 
-func show(scr tcell.Screen, g *game.Game, mode string, paused bool, board []string) {
+func show(scr tcell.Screen, g *game.Game, mode string, tutorial, paused bool, board []string) {
 	scr.Clear()
 	base := tcell.StyleDefault
 	put := func(row int, s string, st tcell.Style) {
@@ -159,6 +218,8 @@ func show(scr tcell.Screen, g *game.Game, mode string, paused bool, board []stri
 		put(row, "Game over. r restart, q quit", base.Foreground(tcell.ColorRed).Bold(true))
 	case paused:
 		put(row, "Paused. p resume", base.Bold(true))
+	case tutorial:
+		put(row, "space step · arrows turn · double-tap arrow rotates world · q quit", base)
 	default:
 		put(row, "arrows turn · double-tap arrow rotates world · p pause · q quit", base)
 	}
