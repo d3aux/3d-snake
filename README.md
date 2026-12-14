@@ -1,4 +1,4 @@
-
+<pre>
    __       __      ____                           __
  /'__`\    /\ \    /\  _`\                        /\ \
 /\_\L\ \   \_\ \   \ \,\L\_\     ___       __     \ \ \/'\       __
@@ -9,6 +9,7 @@
 
                    ~ pong for the new millennium ~
                     ~ SNAKE GAME IN 3 DIMENSIONS ~
+</pre>
 
 The classic game of Snake is better than even Tetris for zoning out to, but ever wanted it to be even harder?
 
