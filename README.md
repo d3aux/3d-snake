@@ -1,8 +1,17 @@
 # snake3d
 
-PONG FOR THE NEW MILLENIUM!
+```text
+   __       __      ____                           __
+ /'__`\    /\ \    /\  _`\                        /\ \
+/\_\L\ \   \_\ \   \ \,\L\_\     ___       __     \ \ \/'\       __
+\/_/_\_<_  /'_` \   \/_\__ \   /' _ `\   /'__`\    \ \ , <     /'__`\
+  /\ \L\ \/\ \L\ \    /\ \L\ \ /\ \/\ \ /\ \L\.\_   \ \ \\`\  /\  __/
+  \ \____/\ \___,_\   \ `\____\\ \_\ \_\\ \__/.\_\   \ \_\ \_\\ \____\
+   \/___/  \/__,_ /    \/_____/ \/_/\/_/ \/__/\/_/    \/_/\/_/ \/____/
 
-SNAKE GAME IN 3 DIMENSIONS!
+                   ~ pong for the new millennium ~
+                    ~ SNAKE GAME IN 3 DIMENSIONS ~
+```
 
 The classic game of Snake is better than even Tetris for zoning out to, but ever wanted it to be even harder?
 
