@@ -74,9 +74,17 @@ func main() {
 	if s == 0 {
 		s = uint64(time.Now().UnixNano())
 	}
-	mode, draw := "flat", render.Flat
+	cfg := config{
+		size:     *size,
+		speed:    time.Duration(*speed) * time.Millisecond,
+		window:   time.Duration(*window) * time.Millisecond,
+		tutorial: *tutorial,
+		mode:     "flat",
+		draw:     render.Flat,
+		rng:      rand.New(rand.NewPCG(s, s^0x9e3779b97f4a7c15)),
+	}
 	if *iso {
-		mode, draw = "isometric", render.Iso
+		cfg.mode, cfg.draw = "isometric", render.Iso
 	}
 
 	scr, err := tcell.NewScreen()
@@ -88,10 +96,7 @@ func main() {
 	}
 	defer scr.Fini()
 
-	rng := rand.New(rand.NewPCG(s, s^0x9e3779b97f4a7c15))
-	g := game.New(*size, rng)
-	dp := &game.DoublePress{Window: time.Duration(*window) * time.Millisecond}
-	paused := false
+	a := newApp(scr, cfg)
 
 	events := make(chan tcell.Event)
 	go func() {
@@ -106,72 +111,15 @@ func main() {
 
 	// In tutorial mode there is no step ticker: a nil channel never fires.
 	var stepC <-chan time.Time
-	if !*tutorial {
-		step := time.NewTicker(time.Duration(*speed) * time.Millisecond)
+	if every, ok := a.stepEvery(); ok {
+		step := time.NewTicker(every)
 		defer step.Stop()
 		stepC = step.C
-	} else {
-		mode += ", tutorial"
 	}
 	poll := time.NewTicker(20 * time.Millisecond)
 	defer poll.Stop()
 
-	paint := func() { show(scr, g, mode, *tutorial, paused, draw(g)) }
-	paint()
-	for {
-		changed := true
-		select {
-		case ev := <-events:
-			switch ev := ev.(type) {
-			case *tcell.EventResize:
-				scr.Sync()
-			case *tcell.EventKey:
-				if d, ok := arrow(ev.Key()); ok {
-					if !g.Over && !paused {
-						for _, a := range dp.Press(d, time.Now()) {
-							g.Apply(a)
-						}
-					}
-					break
-				}
-				switch {
-				case ev.Key() == tcell.KeyEscape, ev.Key() == tcell.KeyCtrlC, ev.Rune() == 'q':
-					return
-				case ev.Rune() == ' ' && *tutorial && !g.Over:
-					// Commit any pending single tap before moving, so a
-					// turn followed quickly by space isn't applied late.
-					if a, ok := dp.Settle(); ok {
-						g.Apply(a)
-					}
-					g.Step()
-				case ev.Rune() == 'p' && !g.Over && !*tutorial:
-					paused = !paused
-				case ev.Rune() == 'r' && g.Over:
-					g = game.New(*size, rng)
-					dp.Reset()
-				}
-			}
-		case now := <-poll.C:
-			// The poll only matters when it releases a pending turn; don't
-			// repaint 50 times a second for nothing.
-			a, ok := dp.Flush(now)
-			changed = ok
-			if ok && !g.Over && !paused {
-				g.Apply(a)
-			}
-		case <-stepC:
-			// Checked before stepping, so the tick that ends the game
-			// still repaints to show the game-over screen.
-			if paused || g.Over {
-				changed = false
-			} else {
-				g.Step()
-			}
-		}
-		if changed {
-			paint()
-		}
-	}
+	a.run(events, poll.C, stepC)
 }
 
 func arrow(k tcell.Key) (game.Dir, bool) {
